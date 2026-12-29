@@ -454,19 +454,44 @@ async function main() {
   indexPage.closePanel();
   await sleep(300);
 
-  // 重复发起 → 40901 + 引导查看已有课时
+  // 重复发起 → 40901：仍「待教师确认」时自动复用并刷新二维码（不弹窗、不报错）
+  resetCalls();
+  modalQueue = [];
+  indexPage.presentCode({ currentTarget: { dataset: { id: first.id } } });
+  await sleep(800);
+  check(calls.toasts.some(function (t) { return /本节课已发起过，已刷新二维码/.test(t.title || ''); }),
+    '同一节课重复发起 → 40901，自动复用已有课时并刷新二维码（toast 提示）',
+    (calls.toasts[0] || {}).title || '无 toast');
+  check(indexPage.data.panel.show === true && indexPage.data.panel.sessionId === refreshedSessionId,
+    '复用同一个课时会话（sessionId 不变，不新建）', refreshedSessionId + ' → ' + indexPage.data.panel.sessionId);
+  check(calls.modals.length === 0, '可刷新时静默复用（不弹窗打扰）', calls.modals.length + ' 个弹窗');
+  check(indexPage.data.codeError === '', '复用成功时不进入错误态', indexPage.data.codeError || '（空）');
+
+  // 已确认的课时重复发起 → 刷新失败（42201）→ 弹窗引导查看该课时
+  api.__mock.reset();
+  resetCalls();
+  indexPage.onShow();
+  await sleep(700);
+  const againCourse = indexPage.data.courses[0];
+  const issuedDone = await api.createSession({
+    courseId: againCourse.id, courseName: againCourse.courseName, teacherName: againCourse.teacherName,
+    teachDate: shape.todayFull(), section: againCourse.section, place: againCourse.place, hours: againCourse.hours
+  });
+  loginAs('teacher', mockData.teacher);
+  await api.confirmSession(issuedDone.sessionId, { code: issuedDone.code });
+  loginAs('cadre', mockData.cadre);
   resetCalls();
   modalQueue = [{ confirm: true }];
-  indexPage.presentCode({ currentTarget: { dataset: { id: first.id } } });
-  await sleep(600);
-  const dupSessionModal = calls.modals.filter(function (m) { return /未能发起本次课时/.test(m.title || ''); })[0];
-  check(!!dupSessionModal && /请勿重复发起/.test(dupSessionModal.content || ''),
-    '同一节课重复发起 → 40901，后端 msg 原样展示', dupSessionModal ? dupSessionModal.content : '无弹窗');
-  check(!!dupSessionModal && dupSessionModal.confirmText === '查看该课时',
-    '40901 时提供「查看该课时」入口', dupSessionModal ? dupSessionModal.confirmText : '无');
+  indexPage.presentCode({ currentTarget: { dataset: { id: againCourse.id } } });
+  await sleep(800);
+  const lockedModal = calls.modals.filter(function (m) { return /本节课已发起过/.test(m.title || ''); })[0];
+  check(!!lockedModal && /请勿重复发起/.test(lockedModal.content || ''),
+    '已确认课时重复发起 → 40901 且刷新失败（42201），弹窗原样展示后端 msg', lockedModal ? lockedModal.content : '无弹窗');
+  check(!!lockedModal && lockedModal.confirmText === '查看该课时',
+    '不可刷新时提供「查看该课时」入口', lockedModal ? lockedModal.confirmText : '无');
   check(calls.navigations.some(function (n) { return n.type === 'navigateTo' && /\/pages\/check\/check\?id=/.test(n.url); }),
     '确认后跳转到已有课时详情', JSON.stringify((calls.navigations[0] || {})));
-  check(indexPage.data.codeError !== '', '发起失败时给出明确的错误态（不是静默失败）', indexPage.data.codeError);
+  check(indexPage.data.codeError !== '', '不可刷新时给出明确的错误态（不是静默失败）', indexPage.data.codeError);
 
   // 已确认的课时不可刷新（42201）
   const doneSession = api.__mock.sessions().list.filter(function (s) { return s.status === 'done'; })[0];
