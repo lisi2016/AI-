@@ -1,0 +1,11 @@
+# 测试工具链依赖（小程序本体为原生代码，不参与编译）
+node_modules/
+
+# playwright-cli 运行产物
+.playwright-cli/
+
+# 微信开发者工具本地私有配置
+miniprogram/project.private.config.json
+
+# 运行产物
+*.log

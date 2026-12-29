@@ -1,0 +1,20 @@
+[Unit]
+Description=Attendance Backend (课时签到后端)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/apps/attendance
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=PORT=8081
+# 生产安全：DEV_MODE=0 关闭开发模式（不再接受「直接传 openid」的绑定路径）
+# DEV_MODE 只在此处维护一处，避免与 env 文件同名变量产生歧义
+Environment=DEV_MODE=0
+# 密钥 / AppSecret 放在外部文件（权限 600），不进 unit
+# 刻意**不加** `-` 前缀：文件缺失时服务启动失败，避免密钥静默回落到代码默认值
+EnvironmentFile=/etc/attendance.env
+
+[Install]
+WantedBy=multi-user.target

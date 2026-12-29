@@ -1,0 +1,20 @@
+{
+  "name": "kcsq-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "description": "课堂课时确认与学时统计 · 微信小程序端（原生，零构建）。此 package.json 仅用于承载测试工具链，不参与小程序编译。",
+  "scripts": {
+    "test:miniapp": "node tools/miniapp-selftest.js",
+    "test:miniapp-auth": "node tools/miniapp-auth-selftest.js",
+    "test:miniapp-session": "node tools/miniapp-session-selftest.js",
+    "test:miniapp-unbind": "node tools/miniapp-unbind-selftest.js",
+    "test:miniapp-live": "node tools/miniapp-live-check.js",
+    "test:miniapp-ui": "node tools/miniapp-ui-e2e.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "miniprogram-automator": "^0.12.1"
+  }
+}
